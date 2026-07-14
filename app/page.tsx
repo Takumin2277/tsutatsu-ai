@@ -1,23 +1,85 @@
-export default function Home() {
-  return (
-    <main className="min-h-screen bg-gray-100 p-10">
-      <div className="max-w-4xl mx-auto bg-white rounded-xl shadow-lg p-8">
+"use client";
 
-        <h1 className="text-3xl font-bold mb-6">
+import { useState } from "react";
+import NoticeInput from "@/components/NoticeInput";
+import Loading from "@/components/Loading";
+import SummaryCard from "@/components/SummaryCard";
+import type { NoticeSummary } from "@/lib/notice-schema";
+
+export default function Home() {
+  const [text, setText] = useState("");
+  const [result, setResult] = useState<NoticeSummary | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function summarize() {
+    if (!text.trim()) {
+      setError("通達本文を入力してください。");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    setResult(null);
+
+    try {
+      const response = await fetch("/api/summarize", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ text }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error ?? "要約に失敗しました。");
+      }
+
+      setResult(data);
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "予期しないエラーが発生しました。"
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-slate-100 px-4 py-10">
+      <div className="mx-auto max-w-4xl rounded-2xl bg-white p-8 shadow-lg">
+        <h1 className="mb-8 text-4xl font-bold text-slate-900">
           📄 通達AIまとめ
         </h1>
 
-        <textarea
-          className="w-full h-72 border rounded-lg p-4"
-          placeholder="ここに通達を貼り付けてください"
-        />
+        <NoticeInput value={text} onChange={setText} />
 
         <button
-          className="mt-6 bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700"
+          type="button"
+          onClick={summarize}
+          disabled={loading}
+          className="mt-6 rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-400"
         >
-          AIで要約する
+          {loading ? "AIが確認中..." : "AIで要約する"}
         </button>
 
+        {loading && (
+          <div className="mt-6">
+            <Loading />
+          </div>
+        )}
+
+        {error && (
+          <div className="mt-6 rounded-xl bg-red-50 p-4 text-red-700">
+            {error}
+          </div>
+        )}
+
+        {result && <SummaryCard notice={result} />}
       </div>
     </main>
   );
